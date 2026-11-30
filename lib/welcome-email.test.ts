@@ -29,7 +29,7 @@ describe("welcomeEmail", () => {
     for (const name of [undefined, "", "   "]) {
       const mail = welcomeEmail({ ...base, name });
       expect(mail.text.startsWith("Hi,\n")).toBe(true);
-      expect(mail.html.startsWith("<p>Hi,</p>")).toBe(true);
+      expect(mail.html).toContain(">Hi,<br>");
     }
   });
 
@@ -48,6 +48,23 @@ describe("welcomeEmail", () => {
     expect(welcomeEmail({ appUrl: "https://app.example.com/", name: "A" }).text).toContain(
       "https://app.example.com/login",
     );
+  });
+
+  it("has a button and a plain address, both pointing at the login page", () => {
+    const { html } = welcomeEmail({ ...base, name: "A" });
+    expect(html.match(/href="https:\/\/app\.example\.com\/login"/g)).toHaveLength(2);
+    expect(html).toContain("Log in and get started");
+  });
+
+  it("loads nothing from outside, so opening it tells nobody anything", () => {
+    const { html } = welcomeEmail({ ...base, name: "A" });
+    expect(html).not.toMatch(/<img|<script|<link|url\(/i);
+  });
+
+  it("points people who do not use rupees to the currency setting", () => {
+    const mail = welcomeEmail({ ...base, name: "A" });
+    expect(mail.text).toContain("Choose your currency on the Account page");
+    expect(mail.html).toContain("Choose your currency on the Account page");
   });
 
   it("mentions the three starting steps and how to ignore it", () => {
