@@ -22,6 +22,8 @@ model User {
   // IANA name such as "America/New_York": decides what "today" means for this
   // user. Null uses APP_TIME_ZONE.
   timeZone     String?
+  // Raised when the password changes: sessions issued before that stop working.
+  sessionVersion Int  @default(0)
   createdAt    DateTime @default(now())
 
   categories Category[]

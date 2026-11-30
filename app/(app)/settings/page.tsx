@@ -130,8 +130,7 @@ async function SettingsContent() {
           Change password
         </h2>
         <p className="mb-4 text-sm text-zinc-600 dark:text-zinc-400">
-          You stay logged in on this device. Other devices stay logged in until
-          their session ends.
+          You stay logged in on this device. Every other device is signed out.
         </p>
         <ChangePasswordForm />
       </section>

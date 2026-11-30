@@ -1,7 +1,10 @@
+import { cache } from "react";
 import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import { db } from "@/lib/db";
+import { logActionError } from "@/lib/action-errors";
+import { isSessionCurrent } from "@/lib/session-version";
 import { loginSchema } from "@/lib/validations/auth";
 import { RULES, clientIp } from "@/lib/rate-limit";
 import { clearLimit, consume, refund } from "@/lib/rate-limit-db";
@@ -15,6 +18,15 @@ function getDummyHash(): string {
   dummyHash ??= bcrypt.hashSync("not-a-real-password", 12);
   return dummyHash;
 }
+
+// Cached so the several auth() calls in one page render ask the database once.
+const getSessionVersion = cache(async (userId: string) => {
+  const user = await db.user.findUnique({
+    where: { id: userId },
+    select: { sessionVersion: true },
+  });
+  return user?.sessionVersion ?? null;
+});
 
 // Carried back to the login form as error.code, with the minutes to wait.
 class TooManyAttempts extends CredentialsSignin {
@@ -65,11 +77,28 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           refund(RULES.loginIp, ip),
         ]);
 
-        return { id: user.id, email: user.email, name: user.name };
+        return {
+          id: user.id,
+          email: user.email,
+          name: user.name,
+          sessionVersion: user.sessionVersion,
+        };
       },
     }),
   ],
   callbacks: {
+    // Runs on every session check, in proxy.ts as well as in pages and actions,
+    // so they always agree on who is logged in. Null signs the browser out.
+    async jwt({ token, user }) {
+      if (user) {
+        token.sessionVersion = user.sessionVersion;
+        return token;
+      }
+      const current = await isSessionCurrent(token, getSessionVersion, (error) =>
+        logActionError("sessionCheck", error),
+      );
+      return current ? token : null;
+    },
     session({ session, token }) {
       if (token.sub) session.user.id = token.sub;
       return session;

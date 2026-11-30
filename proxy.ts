@@ -14,6 +14,13 @@ const AUTH_PAGES = ["/", "/login", "/sign-up"];
 export default auth((request) => {
   const { pathname, origin, searchParams } = request.nextUrl;
 
+  // Server actions are let through: they check the session themselves, and a
+  // redirect from here reaches the page as an error screen instead of the login
+  // form, which is what someone signed out on another device would see.
+  if (request.method === "POST" && request.headers.has("next-action")) {
+    return NextResponse.next();
+  }
+
   if (AUTH_PAGES.includes(pathname)) {
     if (!request.auth) return NextResponse.next();
     const target = safeCallbackUrl(searchParams.get("callbackUrl"));

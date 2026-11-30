@@ -2,7 +2,7 @@
 
 import bcrypt from "bcryptjs";
 import { z } from "zod";
-import { auth } from "@/lib/auth";
+import { auth, signIn } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { SAVE_FAILED_MESSAGE, logActionError } from "@/lib/action-errors";
 import { changePasswordSchema } from "@/lib/validations/auth";
@@ -55,6 +55,7 @@ export async function changePassword(
   }
 
   const { currentPassword, newPassword } = parsed.data;
+  let email: string;
 
   const limit = await consume(RULES.changePassword, userId);
   if (!limit.allowed) {
@@ -64,9 +65,10 @@ export async function changePassword(
   try {
     const user = await db.user.findUnique({
       where: { id: userId },
-      select: { passwordHash: true },
+      select: { email: true, passwordHash: true },
     });
     if (!user) return SESSION_ENDED;
+    email = user.email;
 
     const matches = await bcrypt.compare(currentPassword, user.passwordHash);
     if (!matches) {
@@ -81,7 +83,11 @@ export async function changePassword(
     // both succeed from the same starting password.
     const result = await db.user.updateMany({
       where: { id: userId, passwordHash: user.passwordHash },
-      data: { passwordHash: await bcrypt.hash(newPassword, BCRYPT_ROUNDS) },
+      data: {
+        passwordHash: await bcrypt.hash(newPassword, BCRYPT_ROUNDS),
+        // Signs out every session, including any someone else is holding.
+        sessionVersion: { increment: 1 },
+      },
     });
     if (result.count !== 1) {
       return {
@@ -97,8 +103,19 @@ export async function changePassword(
 
   await clearLimit(RULES.changePassword, userId);
 
+  // The version just changed, so this browser needs a new session to stay in.
+  try {
+    await signIn("credentials", { email, password: newPassword, redirect: false });
+  } catch (error) {
+    logActionError("changePassword: new session", error);
+    return {
+      status: "success",
+      message: "Password changed. Please log in again with the new one.",
+    };
+  }
+
   return {
     status: "success",
-    message: "Password changed. Use the new one next time you log in.",
+    message: "Password changed. Any other devices have been signed out.",
   };
 }

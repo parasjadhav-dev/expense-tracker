@@ -68,7 +68,8 @@ export async function resetPassword(
 
       await tx.user.update({
         where: { id: record.userId },
-        data: { passwordHash },
+        // A reset often means someone else got in: end every session too.
+        data: { passwordHash, sessionVersion: { increment: 1 } },
       });
       // Any other pending link for this account stops working too.
       await tx.passwordResetToken.updateMany({
@@ -83,5 +84,5 @@ export async function resetPassword(
     return { status: "error", message: SAVE_FAILED_MESSAGE };
   }
 
-  return { status: "success", message: "Password updated. You can now log in with it." };
+  return { status: "success", message: "Password updated. You can now log in with it. Any signed-in devices have been signed out." };
 }
