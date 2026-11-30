@@ -5,6 +5,7 @@ import { resolveLook } from "@/lib/category-style";
 import { CategoryManager } from "@/components/app/category-manager";
 import { ChangePasswordForm } from "@/components/app/change-password-form";
 import { CurrencyForm } from "@/components/app/currency-form";
+import { DeleteAccountForm } from "@/components/app/delete-account-form";
 import { TimeZoneForm } from "@/components/app/time-zone-form";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -12,7 +13,7 @@ import { auth } from "@/lib/auth";
 import { getUserPreferences } from "@/lib/currency-db";
 import { listTimeZones, offsetLabel } from "@/lib/time";
 import { db } from "@/lib/db";
-import { card } from "@/lib/ui";
+import { button, card } from "@/lib/ui";
 
 export const metadata = {
   title: "Account | Expense Tracker",
@@ -24,7 +25,7 @@ export default function SettingsPage() {
       <div className="mx-auto w-full max-w-6xl">
         <PageHeader
           title="Account"
-          description="Your sign-in details, currency, time zone, categories and password."
+          description="Your sign-in details, preferences, categories, password and data."
         />
         <Suspense
           fallback={
@@ -149,6 +150,43 @@ async function SettingsContent() {
           Add your own, rename them, or delete the ones you do not use.
         </p>
         <CategoryManager categories={categories} />
+      </section>
+
+      <section className={`${card} p-6`} aria-labelledby="your-data">
+        <h2
+          id="your-data"
+          className="mb-1 text-base font-semibold tracking-tight text-zinc-950 dark:text-zinc-50"
+        >
+          Download my data
+        </h2>
+        <p className="mb-4 text-sm text-zinc-600 dark:text-zinc-400">
+          CSV holds your expenses, for a spreadsheet. JSON holds everything,
+          including budgets, recurring items and categories.
+        </p>
+        {/* Plain links: these are file downloads, not pages to navigate to. */}
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <a href="/api/export?format=csv" download className={button("secondary")}>
+            Download CSV
+          </a>
+          <a href="/api/export?format=json" download className={button("secondary")}>
+            Download JSON
+          </a>
+        </div>
+      </section>
+
+      <section className={`${card} p-6`} aria-labelledby="delete-account">
+        <h2
+          id="delete-account"
+          className="mb-1 text-base font-semibold tracking-tight text-red-700 dark:text-red-400"
+        >
+          Delete account
+        </h2>
+        <p className="mb-4 text-sm text-zinc-600 dark:text-zinc-400">
+          Removes your account and every expense, budget, recurring item and
+          category. This cannot be undone, so download your data first if you
+          want a copy.
+        </p>
+        <DeleteAccountForm />
       </section>
     </div>
   );

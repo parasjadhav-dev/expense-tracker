@@ -20,6 +20,7 @@ export const RULES = {
   forgotIp: { scope: "forgot-ip", max: 5, windowMs: HOUR },
   // Someone holding a logged-in browser must not be able to guess the password.
   changePassword: { scope: "change-password", max: 5, windowMs: 15 * MINUTE },
+  deleteAccount: { scope: "delete-account", max: 5, windowMs: 15 * MINUTE },
   // Ceilings on all email the app sends, to stay well inside Gmail's daily
   // allowance whatever else happens. Reset mails get more room than welcomes.
   welcomeMail: { scope: "mail-welcome", max: 100, windowMs: DAY },

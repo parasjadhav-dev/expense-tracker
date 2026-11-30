@@ -13,7 +13,7 @@ export const metadata = {
 export default function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ callbackUrl?: string }>;
+  searchParams: Promise<{ callbackUrl?: string; deleted?: string }>;
 }) {
   return (
     <AuthShell
@@ -46,8 +46,20 @@ export default function LoginPage({
 async function LoginFormWithParams({
   searchParams,
 }: {
-  searchParams: Promise<{ callbackUrl?: string }>;
+  searchParams: Promise<{ callbackUrl?: string; deleted?: string }>;
 }) {
-  const { callbackUrl } = await searchParams;
-  return <LoginForm callbackUrl={safeCallbackUrl(callbackUrl)} />;
+  const { callbackUrl, deleted } = await searchParams;
+  return (
+    <>
+      {deleted ? (
+        <p
+          role="status"
+          className="mb-4 rounded-lg bg-green-50 px-3 py-2.5 text-sm text-green-800 ring-1 ring-green-200 dark:bg-green-950 dark:text-green-300 dark:ring-green-900"
+        >
+          Your account and its data have been deleted.
+        </p>
+      ) : null}
+      <LoginForm callbackUrl={safeCallbackUrl(callbackUrl)} />
+    </>
+  );
 }

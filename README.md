@@ -193,6 +193,7 @@ proxy.ts                 route protection (the Next 16 name for middleware)
   arithmetic, never floating point, and the column is a 32-bit integer (maximum ₹21,474,836.47).
 - **Dates are calendar dates.** An expense date is stored at UTC midnight, so it never shifts
   into another day or month because of a time zone. Month filters use the same boundaries.
+- **Your data can leave with you.** The Account page downloads expenses as CSV (which the importer reads back) or everything as JSON, and can delete the account and all its rows after the email and password are typed.
 - **Sessions end with the password.** Logins are 30-day signed tokens, each carrying the user's `sessionVersion`. Changing or resetting the password raises it, which signs out every other device on its next request. The check costs one primary-key lookup per request; if the database cannot be reached the session is kept rather than deleted.
 - **Time zones.** Each user has their own (detected from the browser at sign-up, changeable on the Account page), and it decides what "today" and "this month" mean, including when recurring expenses are added. Accounts created earlier use `APP_TIME_ZONE` (default `Asia/Kolkata`) until they choose one.
 - **Budget maths is pure.** `lib/budget.ts` has no database, clock or other imports; callers pass
@@ -208,7 +209,7 @@ proxy.ts                 route protection (the Next 16 name for middleware)
 
 ## Known limitations
 
-- Rate limits: 5 wrong passwords for one email from one address in 15 minutes (also 30 login attempts per address and 20 per email), 5 sign-ups and 5 forgot-password requests per address per hour, 5 password-change attempts per account in 15 minutes, 3 reset emails per account per hour, and a daily ceiling on all outgoing mail. Counters live in the `RateLimit` table with emails and IP addresses hashed. The visitor's address is taken from the proxy headers that Vercel sets; behind another proxy, check that it sets them. If the counter cannot be read (for example the migration has not been applied), requests are allowed and the error is logged.
+- Rate limits: 5 wrong passwords for one email from one address in 15 minutes (also 30 login attempts per address and 20 per email), 5 sign-ups and 5 forgot-password requests per address per hour, 5 password-change and 5 delete-account attempts per account in 15 minutes, 3 reset emails per account per hour, and a daily ceiling on all outgoing mail. Counters live in the `RateLimit` table with emails and IP addresses hashed. The visitor's address is taken from the proxy headers that Vercel sets; behind another proxy, check that it sets them. If the counter cannot be read (for example the migration has not been applied), requests are allowed and the error is logged.
 - Security headers are set in `next.config.ts` from `lib/security-headers.ts`: a Content-Security-Policy that only allows the app's own origin, HSTS, no framing, `nosniff`, and referrer and permissions policies. The policy has to allow inline scripts, because a per-request nonce cannot be used with partially prerendered pages. Adding a third-party script, font or image means listing it there.
 - There is no email verification.
 - Sign-up reveals whether an email is already registered.
