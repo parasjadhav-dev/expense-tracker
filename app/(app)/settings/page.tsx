@@ -136,6 +136,15 @@ async function GeneralTab({
   email?: string | null;
 }) {
   const { currency, timeZone } = await getUserPreferences(userId);
+  // An amount of theirs for the "not converted" warning, or null when there is
+  // nothing yet that a new symbol could relabel.
+  const latest = { where: { userId }, select: { amount: true } } as const;
+  const [expense, budget, recurring] = await Promise.all([
+    db.expense.findFirst({ ...latest, orderBy: { createdAt: "desc" } }),
+    db.budget.findFirst({ ...latest, orderBy: { month: "desc" } }),
+    db.recurringExpense.findFirst({ ...latest, orderBy: { createdAt: "desc" } }),
+  ]);
+  const exampleAmount = (expense ?? budget ?? recurring)?.amount ?? null;
   const zoneOptions = listTimeZones(timeZone).map((zone) => ({
     value: zone,
     label: `${zone.replaceAll("_", " ")} (${offsetLabel(zone)})`,
@@ -164,7 +173,7 @@ async function GeneralTab({
       </Section>
 
       <Section id="currency-heading" title="Currency">
-        <CurrencyForm currency={currency} />
+        <CurrencyForm currency={currency} exampleAmount={exampleAmount} />
       </Section>
 
       <Section id="time-zone-heading" title="Time zone">
