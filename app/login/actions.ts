@@ -1,6 +1,7 @@
 "use server";
 
-import { AuthError } from "next-auth";
+import { AuthError, CredentialsSignin } from "next-auth";
+import { logActionError } from "@/lib/action-errors";
 import { signIn, signOut } from "@/lib/auth";
 import { loginSchema } from "@/lib/validations/auth";
 import { safeCallbackUrl } from "@/lib/redirect";
@@ -12,6 +13,9 @@ export type LoginState = {
   // Echoed back so the form can refill the email after an error.
   values?: { email: string };
 };
+
+const UNAVAILABLE_MESSAGE =
+  "We could not log you in because of a problem on our side. Please try again in a moment.";
 
 export async function login(
   _prevState: LoginState,
@@ -48,7 +52,14 @@ export async function login(
       if (limited) {
         return { status: "error", message: tooManyMessage(Number(limited[1])), values };
       }
-      return { status: "error", message: "Invalid email or password.", values };
+      // Only a refused password says so. Auth.js also wraps a database outage in
+      // an AuthError, and calling that a wrong password sends people off to
+      // reset a password that was fine.
+      if (error instanceof CredentialsSignin) {
+        return { status: "error", message: "Invalid email or password.", values };
+      }
+      logActionError("login", error);
+      return { status: "error", message: UNAVAILABLE_MESSAGE, values };
     }
     throw error;
   }
