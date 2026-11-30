@@ -1,4 +1,5 @@
-import { Suspense } from "react";
+import Link from "next/link";
+import { Suspense, type ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { resolveLook } from "@/lib/category-style";
@@ -19,23 +20,32 @@ export const metadata = {
   title: "Account | Expense Tracker",
 };
 
-export default function SettingsPage() {
+// One page, split into tabs by ?tab= so each can be linked to and reloaded.
+const TABS = [
+  { id: "general", label: "General" },
+  { id: "categories", label: "Categories" },
+  { id: "security", label: "Security" },
+  { id: "data", label: "Data" },
+] as const;
+
+type Tab = (typeof TABS)[number]["id"];
+type SearchParams = Promise<{ tab?: string | string[] }>;
+
+export default function SettingsPage({ searchParams }: { searchParams: SearchParams }) {
   return (
     <main id="main-content" tabIndex={-1} className="outline-none px-4 py-6 md:px-8 md:py-8">
-      <div className="mx-auto w-full max-w-6xl">
-        <PageHeader
-          title="Account"
-          description="Your sign-in details, preferences, categories, password and data."
-        />
+      <div className="mx-auto w-full max-w-2xl">
+        <PageHeader title="Account" description="Your details, preferences and data." />
         <Suspense
           fallback={
-            <div className="grid gap-4 md:gap-5 lg:grid-cols-2">
+            <div className="flex flex-col gap-4">
+              <Skeleton className="h-11 rounded-lg" />
               <Skeleton className="h-48 rounded-2xl" />
-              <Skeleton className="h-[420px] rounded-2xl" />
+              <Skeleton className="h-56 rounded-2xl" />
             </div>
           }
         >
-          <SettingsContent />
+          <SettingsContent searchParams={searchParams} />
         </Suspense>
       </div>
     </main>
@@ -43,18 +53,129 @@ export default function SettingsPage() {
 }
 
 // Session is read at request time, scoped to the signed-in user.
-async function SettingsContent() {
+async function SettingsContent({ searchParams }: { searchParams: SearchParams }) {
   await connection();
   const session = await auth();
   if (!session?.user?.id) redirect("/login?callbackUrl=/settings");
-  const { name, email } = session.user;
   const userId = session.user.id;
+  const requested = (await searchParams).tab;
+  const tab: Tab = TABS.find((t) => t.id === requested)?.id ?? "general";
+
+  return (
+    <>
+      <nav
+        aria-label="Account sections"
+        className="mb-4 grid grid-cols-4 border-b border-zinc-200 dark:border-zinc-800 sm:flex sm:gap-2 md:mb-5"
+      >
+        {TABS.map((t) => (
+          <Link
+            key={t.id}
+            href={t.id === "general" ? "/settings" : `/settings?tab=${t.id}`}
+            aria-current={t.id === tab ? "page" : undefined}
+            className={`-mb-px flex h-11 items-center justify-center border-b-2 text-sm font-medium transition-colors focus-visible:rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f766e]/50 sm:px-4 ${
+              t.id === tab
+                ? "border-[#0f766e] text-[#0f766e] dark:border-[#5eead4] dark:text-[#5eead4]"
+                : "border-transparent text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-50"
+            }`}
+          >
+            {t.label}
+          </Link>
+        ))}
+      </nav>
+
+      <div className="flex flex-col gap-4 md:gap-5">
+        {tab === "general" ? (
+          <GeneralTab userId={userId} name={session.user.name} email={session.user.email} />
+        ) : null}
+        {tab === "categories" ? <CategoriesTab userId={userId} /> : null}
+        {tab === "security" ? <SecurityTab /> : null}
+        {tab === "data" ? <DataTab /> : null}
+      </div>
+    </>
+  );
+}
+
+function Section({
+  id,
+  title,
+  description,
+  danger = false,
+  children,
+}: {
+  id: string;
+  title: string;
+  description?: string;
+  danger?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <section className={`${card} p-5 sm:p-6`} aria-labelledby={id}>
+      <h2
+        id={id}
+        className={`text-base font-semibold tracking-tight ${
+          danger ? "text-red-700 dark:text-red-400" : "text-zinc-950 dark:text-zinc-50"
+        }`}
+      >
+        {title}
+      </h2>
+      {description ? (
+        <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{description}</p>
+      ) : null}
+      <div className="mt-4">{children}</div>
+    </section>
+  );
+}
+
+async function GeneralTab({
+  userId,
+  name,
+  email,
+}: {
+  userId: string;
+  name?: string | null;
+  email?: string | null;
+}) {
   const { currency, timeZone } = await getUserPreferences(userId);
   const zoneOptions = listTimeZones(timeZone).map((zone) => ({
     value: zone,
     label: `${zone.replaceAll("_", " ")} (${offsetLabel(zone)})`,
   }));
-  const categoryRows = await db.category.findMany({
+
+  return (
+    <>
+      <Section id="account-details" title="Your account">
+        <dl className="grid gap-4 text-sm sm:grid-cols-2">
+          <div>
+            <dt className="text-zinc-600 dark:text-zinc-400">Name</dt>
+            <dd className="mt-0.5 font-medium text-zinc-950 dark:text-zinc-50">
+              {name || "Not set"}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-zinc-600 dark:text-zinc-400">Email</dt>
+            <dd
+              className="mt-0.5 break-all font-medium text-zinc-950 dark:text-zinc-50"
+              data-testid="account-email"
+            >
+              {email}
+            </dd>
+          </div>
+        </dl>
+      </Section>
+
+      <Section id="currency-heading" title="Currency">
+        <CurrencyForm currency={currency} />
+      </Section>
+
+      <Section id="time-zone-heading" title="Time zone">
+        <TimeZoneForm timeZone={timeZone} options={zoneOptions} />
+      </Section>
+    </>
+  );
+}
+
+async function CategoriesTab({ userId }: { userId: string }) {
+  const rows = await db.category.findMany({
     where: { userId },
     orderBy: { name: "asc" },
     select: {
@@ -65,7 +186,7 @@ async function SettingsContent() {
       _count: { select: { expenses: true, recurring: true } },
     },
   });
-  const categories = categoryRows.map((row) => ({
+  const categories = rows.map((row) => ({
     id: row.id,
     name: row.name,
     ...resolveLook(row.name, row),
@@ -74,95 +195,36 @@ async function SettingsContent() {
   }));
 
   return (
-    <div className="grid items-start gap-4 md:gap-5 lg:grid-cols-2">
-      <div className="flex flex-col gap-4 md:gap-5">
-        <section className={`${card} p-6`} aria-labelledby="account-details">
-          <h2
-            id="account-details"
-            className="mb-4 text-base font-semibold tracking-tight text-zinc-950 dark:text-zinc-50"
-          >
-            Your account
-          </h2>
-          <dl className="flex flex-col gap-4 text-sm">
-            <div>
-              <dt className="text-zinc-600 dark:text-zinc-400">Name</dt>
-              <dd className="mt-0.5 font-medium text-zinc-950 dark:text-zinc-50">
-                {name || "Not set"}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-zinc-600 dark:text-zinc-400">Email</dt>
-              <dd
-                className="mt-0.5 break-all font-medium text-zinc-950 dark:text-zinc-50"
-                data-testid="account-email"
-              >
-                {email}
-              </dd>
-            </div>
-          </dl>
-        </section>
+    <Section
+      id="categories-heading"
+      title="Categories"
+      description="Renaming keeps a category's expenses. Deleting one moves them to a category you choose."
+    >
+      <CategoryManager categories={categories} />
+    </Section>
+  );
+}
 
-        <section className={`${card} p-6`} aria-labelledby="currency-heading">
-          <h2
-            id="currency-heading"
-            className="mb-4 text-base font-semibold tracking-tight text-zinc-950 dark:text-zinc-50"
-          >
-            Currency
-          </h2>
-          <CurrencyForm currency={currency} />
-        </section>
+function SecurityTab() {
+  return (
+    <Section
+      id="change-password"
+      title="Change password"
+      description="You stay logged in on this device. Every other device is signed out."
+    >
+      <ChangePasswordForm />
+    </Section>
+  );
+}
 
-        <section className={`${card} p-6`} aria-labelledby="time-zone-heading">
-          <h2
-            id="time-zone-heading"
-            className="mb-4 text-base font-semibold tracking-tight text-zinc-950 dark:text-zinc-50"
-          >
-            Time zone
-          </h2>
-          <TimeZoneForm timeZone={timeZone} options={zoneOptions} />
-        </section>
-      </div>
-
-      <section className={`${card} p-6`} aria-labelledby="change-password">
-        <h2
-          id="change-password"
-          className="mb-1 text-base font-semibold tracking-tight text-zinc-950 dark:text-zinc-50"
-        >
-          Change password
-        </h2>
-        <p className="mb-4 text-sm text-zinc-600 dark:text-zinc-400">
-          You stay logged in on this device. Every other device is signed out.
-        </p>
-        <ChangePasswordForm />
-      </section>
-
-      <section
-        className={`${card} p-6 lg:col-span-2`}
-        aria-labelledby="categories-heading"
+function DataTab() {
+  return (
+    <>
+      <Section
+        id="your-data"
+        title="Download my data"
+        description="CSV holds your expenses, for a spreadsheet. JSON holds everything, including budgets, recurring items and categories."
       >
-        <h2
-          id="categories-heading"
-          className="mb-1 text-base font-semibold tracking-tight text-zinc-950 dark:text-zinc-50"
-        >
-          Categories
-        </h2>
-        <p className="mb-4 text-sm text-zinc-600 dark:text-zinc-400">
-          Add your own, rename them, or delete the ones you do not use.
-        </p>
-        <CategoryManager categories={categories} />
-      </section>
-
-      <section className={`${card} p-6`} aria-labelledby="your-data">
-        <h2
-          id="your-data"
-          className="mb-1 text-base font-semibold tracking-tight text-zinc-950 dark:text-zinc-50"
-        >
-          Download my data
-        </h2>
-        <p className="mb-4 text-sm text-zinc-600 dark:text-zinc-400">
-          CSV holds your expenses, for a spreadsheet. JSON holds everything,
-          including budgets, recurring items and categories.
-        </p>
         {/* Plain links: these are file downloads, not pages to navigate to. */}
         <div className="flex flex-col gap-2 sm:flex-row">
           <a href="/api/export?format=csv" download className={button("secondary")}>
@@ -172,22 +234,16 @@ async function SettingsContent() {
             Download JSON
           </a>
         </div>
-      </section>
+      </Section>
 
-      <section className={`${card} p-6`} aria-labelledby="delete-account">
-        <h2
-          id="delete-account"
-          className="mb-1 text-base font-semibold tracking-tight text-red-700 dark:text-red-400"
-        >
-          Delete account
-        </h2>
-        <p className="mb-4 text-sm text-zinc-600 dark:text-zinc-400">
-          Removes your account and every expense, budget, recurring item and
-          category. This cannot be undone, so download your data first if you
-          want a copy.
-        </p>
+      <Section
+        id="delete-account"
+        title="Delete account"
+        description="Removes your account and every expense, budget, recurring item and category. This cannot be undone, so download your data first if you want a copy."
+        danger
+      >
         <DeleteAccountForm />
-      </section>
-    </div>
+      </Section>
+    </>
   );
 }

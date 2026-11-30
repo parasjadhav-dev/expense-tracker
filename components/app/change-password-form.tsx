@@ -76,7 +76,7 @@ export function ChangePasswordForm() {
       <button
         type="submit"
         disabled={pending}
-        className={`${button("primary")} mt-1 h-11`}
+        className={`${button("primary")} mt-1 h-11 sm:self-start`}
       >
         {pending ? "Saving..." : "Change password"}
       </button>

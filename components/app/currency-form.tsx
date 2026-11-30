@@ -62,7 +62,7 @@ export function CurrencyForm({ currency }: { currency: CurrencyCode }) {
       <button
         type="submit"
         disabled={pending}
-        className={`${button("primary")} mt-1 h-11`}
+        className={`${button("primary")} h-11 sm:self-start`}
       >
         {pending ? "Saving..." : "Save currency"}
       </button>

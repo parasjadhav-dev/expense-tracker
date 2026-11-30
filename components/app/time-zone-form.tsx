@@ -80,13 +80,13 @@ export function TimeZoneForm({
           onClick={() => {
             if (selectRef.current) selectRef.current.value = device;
           }}
-          className={button("secondary")}
+          className={`${button("secondary")} sm:self-start`}
         >
           Use this device&apos;s: {device.replaceAll("_", " ")}
         </button>
       ) : null}
 
-      <button type="submit" disabled={pending} className={`${button("primary")} h-11`}>
+      <button type="submit" disabled={pending} className={`${button("primary")} h-11 sm:self-start`}>
         {pending ? "Saving..." : "Save time zone"}
       </button>
     </form>

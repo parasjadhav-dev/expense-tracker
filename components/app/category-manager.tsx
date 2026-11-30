@@ -27,6 +27,10 @@ export type CategoryRow = {
 
 const initialState: CategoryState = { status: "idle" };
 
+// The row actions: quiet until pointed at, and finger sized below laptop width.
+const iconButton =
+  "grid size-11 place-items-center rounded-lg text-zinc-500 transition-colors focus-visible:outline-none focus-visible:ring-2 dark:text-zinc-400 lg:size-9";
+
 function Alert({ state, testId, id }: { state: CategoryState; testId: string; id: string }) {
   if (state.status === "error" && state.message) {
     return (
@@ -51,7 +55,7 @@ export function CategoryManager({ categories }: { categories: CategoryRow[] }) {
       <AddCategoryForm disabled={atLimit} />
       <ul
         data-testid="category-list"
-        className="grid gap-2 md:grid-cols-2 md:gap-3"
+        className="divide-y divide-zinc-200 rounded-xl border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800"
       >
         {categories.map((category) => (
           <CategoryItem
@@ -62,9 +66,7 @@ export function CategoryManager({ categories }: { categories: CategoryRow[] }) {
         ))}
       </ul>
       <p className="text-xs text-zinc-600 dark:text-zinc-400">
-        {categories.length} of {MAX_CATEGORIES} categories. Editing a category
-        keeps all its expenses. Deleting one moves its expenses to a category you
-        choose.
+        {categories.length} of {MAX_CATEGORIES} categories
       </p>
     </div>
   );
@@ -113,12 +115,12 @@ function AddCategoryForm({ disabled }: { disabled: boolean }) {
           </button>
         </div>
       </div>
-      <details className="group rounded-lg border border-zinc-200 px-3 py-2 dark:border-zinc-800">
-        <summary className="cursor-pointer select-none text-sm font-medium text-zinc-700 dark:text-zinc-300">
+      <details className="group">
+        <summary className="w-fit cursor-pointer select-none py-3 text-sm font-medium text-zinc-700 dark:text-zinc-300 lg:py-1">
           Choose a colour and icon{" "}
           <span className="font-normal text-zinc-600 dark:text-zinc-400">(optional)</span>
         </summary>
-        <div className="mt-3">
+        <div className="mt-2">
           <CategoryLookPicker idPrefix="new" initialColor={null} initialIcon={null} optional />
         </div>
       </details>
@@ -145,17 +147,17 @@ function CategoryItem({
   return (
     <li
       data-testid="category-item"
-      className="rounded-xl border border-zinc-200 p-3 dark:border-zinc-800"
+      className="px-3 py-2"
     >
       {editing ? (
         <EditForm category={category} onDone={() => setEditing(false)} />
       ) : (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div className="flex items-center gap-3">
           <CategoryBadge
             name={category.name}
             looks={{ [category.name.toLowerCase()]: { color: category.color, icon: category.icon } }}
           />
-          <div className="min-w-0 flex-1 basis-32">
+          <div className="min-w-0 flex-1">
             <p
               data-testid="category-name"
               className="truncate text-sm font-medium text-zinc-950 dark:text-zinc-50"
@@ -164,15 +166,15 @@ function CategoryItem({
             </p>
             <p className="text-xs text-zinc-600 dark:text-zinc-400">{counts}</p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center">
             <button
               type="button"
               onClick={() => setEditing(true)}
               aria-label={`Edit ${category.name}`}
-              className={button("secondary", "sm")}
+              title="Edit"
+              className={`${iconButton} hover:bg-zinc-100 hover:text-zinc-950 focus-visible:ring-zinc-400/50 dark:hover:bg-zinc-800 dark:hover:text-zinc-50`}
             >
-              <Pencil className="size-3.5" aria-hidden="true" />
-              Edit
+              <Pencil className="size-4" aria-hidden="true" />
             </button>
             <DeleteCategoryButton category={category} others={others} used={used} />
           </div>
@@ -268,10 +270,10 @@ function DeleteCategoryButton({
         type="button"
         onClick={() => dialogRef.current?.showModal()}
         aria-label={`Delete ${category.name}`}
-        className={button("dangerOutline", "sm")}
+        title="Delete"
+        className={`${iconButton} hover:bg-red-50 hover:text-red-700 focus-visible:ring-red-500/40 dark:hover:bg-red-950 dark:hover:text-red-300`}
       >
-        <Trash2 className="size-3.5" aria-hidden="true" />
-        Delete
+        <Trash2 className="size-4" aria-hidden="true" />
       </button>
 
       {/* m-auto: Tailwind's reset removes the margin that centers a modal dialog. */}

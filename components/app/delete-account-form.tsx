@@ -54,7 +54,7 @@ export function DeleteAccountForm() {
         <FieldError id="deletePassword" errors={state.fieldErrors?.password} />
       </div>
 
-      <button type="submit" disabled={pending} className={`${button("danger")} h-11`}>
+      <button type="submit" disabled={pending} className={`${button("danger")} h-11 sm:self-start`}>
         {pending ? "Deleting..." : "Delete my account permanently"}
       </button>
     </form>
