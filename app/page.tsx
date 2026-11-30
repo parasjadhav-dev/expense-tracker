@@ -52,7 +52,7 @@ const FEATURES: { icon: LucideIcon; title: string; text: string }[] = [
 export default function Home() {
   return (
     <div className="flex flex-1 flex-col bg-[#f3f6f5] dark:bg-black">
-      <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-5 py-5 md:px-8">
+      <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-4 py-5 sm:px-5 md:px-8">
         <Link href="/" aria-label="Expense Tracker home" className="-my-2 inline-flex py-2">
           <Logo />
         </Link>
@@ -61,14 +61,18 @@ export default function Home() {
           <Link href="/login" className={button("secondary", "sm")}>
             Log in
           </Link>
-          <Link href="/sign-up" className={button("primary", "sm")}>
+          {/* On a phone there is no room for it up here, and the same button
+              sits just below in the hero. */}
+          <Link href="/sign-up" className={`${button("primary", "sm")} max-sm:hidden`}>
             Create account
           </Link>
         </nav>
       </header>
 
       <main id="main-content" tabIndex={-1} className="outline-none flex-1">
-        <section className="mx-auto grid w-full max-w-6xl items-center gap-12 px-5 pb-16 pt-8 md:px-8 md:pb-24 md:pt-16 lg:grid-cols-[1.1fr_1fr]">
+        {/* overflow-x-clip: the picture's decoration reaches a little past its
+            own box, which on a narrow screen is past the edge of the page. */}
+        <section className="mx-auto grid w-full max-w-6xl items-center gap-12 overflow-x-clip px-5 pb-16 pt-8 md:px-8 md:pb-24 md:pt-16 lg:grid-cols-[1.1fr_1fr]">
           <div>
             <p className="inline-flex items-center rounded-full bg-[#0f766e]/10 px-3 py-1 text-xs font-medium text-[#0f766e] ring-1 ring-[#0f766e]/15">
               Budget-first expense tracking
@@ -91,7 +95,7 @@ export default function Home() {
               </Link>
             </div>
             <p className="mt-4 text-sm text-zinc-600 dark:text-zinc-400">
-              Free to use. Amounts in rupees.
+              Free to use. Track in rupees, dollars, euros and more.
             </p>
           </div>
 

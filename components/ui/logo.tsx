@@ -19,7 +19,7 @@ export function Logo({
         <Wallet className="size-[18px]" />
       </span>
       <span
-        className={`text-[15px] font-semibold tracking-tight ${
+        className={`whitespace-nowrap text-[15px] font-semibold tracking-tight ${
           tone === "light" ? "text-white" : "text-zinc-950 dark:text-zinc-50"
         }`}
       >
