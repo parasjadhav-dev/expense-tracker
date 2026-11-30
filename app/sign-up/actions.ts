@@ -4,7 +4,7 @@ import bcrypt from "bcryptjs";
 import { after } from "next/server";
 import { headers } from "next/headers";
 import { z } from "zod";
-import { logActionError } from "@/lib/action-errors";
+import { SAVE_FAILED_MESSAGE, logActionError } from "@/lib/action-errors";
 import { sendEmail } from "@/lib/email";
 import { welcomeEmail } from "@/lib/welcome-email";
 import { Prisma } from "@/src/generated/prisma/client";
@@ -92,7 +92,9 @@ export async function signUp(
         values,
       };
     }
-    throw error;
+    // Anything else (an outage, a timeout): keep the form, with what was typed.
+    logActionError("signUp", error);
+    return { status: "error", message: SAVE_FAILED_MESSAGE, values };
   }
 
   // Send the welcome email after the response, so sign-up is not slowed down.
