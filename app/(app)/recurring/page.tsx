@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { auth } from "@/lib/auth";
 import { ensureDefaultCategories } from "@/lib/categories";
-import { getUserCurrency } from "@/lib/currency-db";
+import { getUserPreferences } from "@/lib/currency-db";
 import { db } from "@/lib/db";
 import { currentMonth, shiftMonth } from "@/lib/expense-filters";
 import { formatDay } from "@/lib/format";
@@ -51,11 +51,11 @@ async function RecurringContent() {
   const session = await auth();
   if (!session?.user?.id) redirect("/login?callbackUrl=/recurring");
   const userId = session.user.id;
-  const currency = await getUserCurrency(userId);
+  const { currency, timeZone } = await getUserPreferences(userId);
 
   await ensureDefaultCategories(userId);
   await generateDueExpenses(userId);
-  const month = currentMonth();
+  const month = currentMonth(timeZone);
   const [categories, items] = await Promise.all([
     db.category.findMany({
       where: { userId },

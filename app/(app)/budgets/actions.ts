@@ -8,7 +8,7 @@ import { SAVE_FAILED_MESSAGE, logActionError } from "@/lib/action-errors";
 import { saveCategoryBudgets, saveOverallBudget } from "@/lib/budgets";
 import { db } from "@/lib/db";
 import { formatMonth } from "@/lib/expense-filters";
-import { getUserCurrency } from "@/lib/currency-db";
+import { getUserCurrency, getUserTimeZone } from "@/lib/currency-db";
 import { DEFAULT_CURRENCY } from "@/lib/currency";
 import { formatPaise, parseRupeesToPaise } from "@/lib/money";
 import { AMOUNT_MESSAGES } from "@/lib/validations/expense";
@@ -42,7 +42,7 @@ export async function saveOverallBudgetAction(
 
   const values = { amount: text(formData, "amount") };
   // The month comes from a hidden input, so it is validated like any other input.
-  const parsed = overallBudgetSchema.safeParse({
+  const parsed = overallBudgetSchema(await getUserTimeZone(userId)).safeParse({
     month: text(formData, "month"),
     amount: values.amount,
   });
@@ -91,7 +91,7 @@ export async function saveCategoryBudgetsAction(
 
   // The month comes from a hidden input, so it is validated like any other input.
   const month = text(formData, "month").trim();
-  const monthError = checkBudgetMonth(month);
+  const monthError = checkBudgetMonth(month, await getUserTimeZone(userId));
   if (monthError) return { status: "error", message: monthError };
 
   // The category list comes from the database, never from the form, so ids

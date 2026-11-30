@@ -1,15 +1,18 @@
 import { connection } from "next/server";
 import { CalendarDays } from "lucide-react";
+import { auth } from "@/lib/auth";
 import { daysInMonth } from "@/lib/budget";
+import { getUserTimeZone } from "@/lib/currency-db";
 import { formatMonth } from "@/lib/expense-filters";
-import { todayInAppZone } from "@/lib/time";
+import { appTimeZone, todayIn } from "@/lib/time";
 import { iconChip } from "@/lib/ui";
 
 // A small "where are we in the month" card for the sidebar. Reads the clock, so
 // render it inside <Suspense>.
 export async function SidebarDate() {
   await connection();
-  const today = todayInAppZone();
+  const userId = (await auth())?.user?.id;
+  const today = todayIn(userId ? await getUserTimeZone(userId) : appTimeZone());
   const month = today.slice(0, 7);
   const day = Number(today.slice(8));
   const left = daysInMonth(month) - day + 1;

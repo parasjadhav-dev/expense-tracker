@@ -19,12 +19,12 @@ import { generateDueExpenses } from "@/lib/recurring-db";
 import { daysInMonth, daysLeftInMonth, safeToSpend } from "@/lib/budget";
 import { loadMonthBudgets } from "@/lib/budget-summary";
 import { buildCategoryBreakdown } from "@/lib/category-breakdown";
-import { getUserCurrency } from "@/lib/currency-db";
+import { getUserPreferences } from "@/lib/currency-db";
 import { currentMonth, formatMonth, monthRange, resolveMonth } from "@/lib/expense-filters";
 import { getRecentExpenses, getSpendByCategoryBetween, getSpendingByDay } from "@/lib/expenses";
 import { buildInsights, previousMonthOf, spentThroughDay } from "@/lib/insights";
 import { buildMonthlyTrend, lastMonths } from "@/lib/monthly-trend";
-import { todayInAppZone } from "@/lib/time";
+import { todayIn } from "@/lib/time";
 import { button, card } from "@/lib/ui";
 
 export const metadata = {
@@ -113,13 +113,14 @@ async function DashboardContent({
   // Adds any recurring expenses that have come due since the last visit.
   await generateDueExpenses(userId);
 
-  // The current month in the app time zone, so the numbers match what the user
-  // sees on the calendar.
-  const today = todayInAppZone();
-  const nowMonth = currentMonth();
+  const { currency, timeZone } = await getUserPreferences(userId);
+  // The current month in the user's own time zone, so the numbers match what
+  // they see on the calendar.
+  const today = todayIn(timeZone);
+  const nowMonth = currentMonth(timeZone);
   // ?month=YYYY-MM shows an earlier month. Missing, empty, invalid and future
   // months all fall back to the current one.
-  const requested = resolveMonth(first((await searchParams).month)) ?? nowMonth;
+  const requested = resolveMonth(first((await searchParams).month), timeZone) ?? nowMonth;
   const month = requested > nowMonth ? nowMonth : requested;
   const isCurrentMonth = month === nowMonth;
   // How far into the month we are: the insights compare it with the same days of
@@ -135,9 +136,8 @@ async function DashboardContent({
       Math.min(daysElapsed, daysInMonth(previousMonth)) + 1,
     ),
   );
-  const [currency, { summary, looks }, dailyTotals, recent, previousByCategory] =
+  const [{ summary, looks }, dailyTotals, recent, previousByCategory] =
     await Promise.all([
-      getUserCurrency(userId),
       loadMonthBudgets(userId, month),
       // The six months ending with the current one.
       getSpendingByDay(userId, lastMonths(month)[0], month),

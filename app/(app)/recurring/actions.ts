@@ -11,7 +11,7 @@ import {
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { currentMonth, shiftMonth } from "@/lib/expense-filters";
-import { getUserCurrency } from "@/lib/currency-db";
+import { getUserCurrency, getUserTimeZone } from "@/lib/currency-db";
 import { DEFAULT_CURRENCY } from "@/lib/currency";
 import { formatPaise } from "@/lib/money";
 import { lastMonthAfterResume } from "@/lib/recurring";
@@ -49,7 +49,7 @@ export async function createRecurring(
     FIELDS.map((name) => [name, read(formData, name)]),
   ) as RecurringFormValues;
 
-  const parsed = recurringSchema.safeParse(values);
+  const parsed = recurringSchema(await getUserTimeZone(userId)).safeParse(values);
   if (!parsed.success) {
     return {
       status: "error",
@@ -130,7 +130,10 @@ export async function setRecurringActive(formData: FormData): Promise<boolean> {
       data: active
         ? {
             active: true,
-            lastGeneratedMonth: lastMonthAfterResume(currentMonth(), item.lastGeneratedMonth),
+            lastGeneratedMonth: lastMonthAfterResume(
+              currentMonth(await getUserTimeZone(userId)),
+              item.lastGeneratedMonth,
+            ),
           }
         : { active: false },
     });

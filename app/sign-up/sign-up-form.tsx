@@ -2,16 +2,22 @@
 
 import { FieldError, fieldA11y, useFocusFirstError } from "@/components/ui/field-error";
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useSyncExternalStore } from "react";
 import { CheckCircle2 } from "lucide-react";
 import { button, input, label } from "@/lib/ui";
 import { signUp, type SignUpState } from "./actions";
 
 const initialState: SignUpState = { status: "idle" };
 
+// The browser's time zone, sent with the form so a new account starts on the
+// right calendar. Empty on the server and without JavaScript.
+const subscribe = () => () => {};
+const deviceZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone ?? "";
+
 export function SignUpForm() {
   const [state, formAction, pending] = useActionState(signUp, initialState);
   const formRef = useFocusFirstError(state);
+  const timeZone = useSyncExternalStore(subscribe, deviceZone, () => "");
 
   if (state.status === "success") {
     return (
@@ -32,6 +38,7 @@ export function SignUpForm() {
 
   return (
     <form ref={formRef} action={formAction} className="flex flex-col gap-4" noValidate>
+      <input type="hidden" name="timeZone" value={timeZone} readOnly />
       {state.status === "error" && state.message ? (
         <p
           role="alert"

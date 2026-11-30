@@ -5,10 +5,12 @@ import { resolveLook } from "@/lib/category-style";
 import { CategoryManager } from "@/components/app/category-manager";
 import { ChangePasswordForm } from "@/components/app/change-password-form";
 import { CurrencyForm } from "@/components/app/currency-form";
+import { TimeZoneForm } from "@/components/app/time-zone-form";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { auth } from "@/lib/auth";
-import { getUserCurrency } from "@/lib/currency-db";
+import { getUserPreferences } from "@/lib/currency-db";
+import { listTimeZones, offsetLabel } from "@/lib/time";
 import { db } from "@/lib/db";
 import { card } from "@/lib/ui";
 
@@ -22,7 +24,7 @@ export default function SettingsPage() {
       <div className="mx-auto w-full max-w-6xl">
         <PageHeader
           title="Account"
-          description="Your sign-in details, currency, categories and password."
+          description="Your sign-in details, currency, time zone, categories and password."
         />
         <Suspense
           fallback={
@@ -46,7 +48,11 @@ async function SettingsContent() {
   if (!session?.user?.id) redirect("/login?callbackUrl=/settings");
   const { name, email } = session.user;
   const userId = session.user.id;
-  const currency = await getUserCurrency(userId);
+  const { currency, timeZone } = await getUserPreferences(userId);
+  const zoneOptions = listTimeZones(timeZone).map((zone) => ({
+    value: zone,
+    label: `${zone.replaceAll("_", " ")} (${offsetLabel(zone)})`,
+  }));
   const categoryRows = await db.category.findMany({
     where: { userId },
     orderBy: { name: "asc" },
@@ -103,6 +109,16 @@ async function SettingsContent() {
             Currency
           </h2>
           <CurrencyForm currency={currency} />
+        </section>
+
+        <section className={`${card} p-6`} aria-labelledby="time-zone-heading">
+          <h2
+            id="time-zone-heading"
+            className="mb-4 text-base font-semibold tracking-tight text-zinc-950 dark:text-zinc-50"
+          >
+            Time zone
+          </h2>
+          <TimeZoneForm timeZone={timeZone} options={zoneOptions} />
         </section>
       </div>
 

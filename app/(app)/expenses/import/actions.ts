@@ -20,7 +20,8 @@ import {
 } from "@/lib/import-limits";
 import type { ConfirmState, PreviewRow, PreviewState } from "@/lib/import-types";
 import { MAX_PAISE } from "@/lib/money";
-import { todayInAppZone } from "@/lib/time";
+import { getUserTimeZone } from "@/lib/currency-db";
+import { todayIn } from "@/lib/time";
 import { parseDateOnly } from "@/lib/validations/expense";
 
 const READ_FAILED_MESSAGE =
@@ -75,7 +76,7 @@ export async function previewImport(
   }
 
   const text = await file.text();
-  const parsed = parseStatement(text, todayInAppZone());
+  const parsed = parseStatement(text, todayIn(await getUserTimeZone(userId)));
   if (!parsed.ok) return { status: "error", message: parsed.error };
   if (parsed.rows.length === 0) {
     const notes = [
@@ -160,7 +161,7 @@ export async function confirmImport(
     return { status: "error", message: "Select at least one expense to import." };
   }
 
-  const today = todayInAppZone();
+  const today = todayIn(await getUserTimeZone(userId));
   const rows = parsed.data;
   for (const row of rows) {
     if (!parseDateOnly(row.date) || row.date < EARLIEST_DATE || row.date > today) {

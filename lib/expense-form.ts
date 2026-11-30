@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { getUserTimeZone } from "@/lib/currency-db";
 import { db } from "@/lib/db";
 import { expenseSchema } from "@/lib/validations/expense";
 
@@ -44,7 +45,7 @@ export async function parseExpenseSubmission(
     note: text(formData, "note"),
   };
 
-  const parsed = expenseSchema.safeParse(values);
+  const parsed = expenseSchema(await getUserTimeZone(userId)).safeParse(values);
   if (!parsed.success) {
     return {
       ok: false,

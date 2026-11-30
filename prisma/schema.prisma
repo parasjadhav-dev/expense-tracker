@@ -19,6 +19,9 @@ model User {
   name         String?
   // ISO code of the currency amounts are shown in. Display only: nothing is converted.
   currency     String   @default("INR")
+  // IANA name such as "America/New_York": decides what "today" means for this
+  // user. Null uses APP_TIME_ZONE.
+  timeZone     String?
   createdAt    DateTime @default(now())
 
   categories Category[]

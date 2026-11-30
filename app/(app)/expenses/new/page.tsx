@@ -6,8 +6,8 @@ import { RecentExpenses } from "@/components/app/recent-expenses";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { auth } from "@/lib/auth";
-import { getUserCurrency } from "@/lib/currency-db";
-import { todayInAppZone } from "@/lib/time";
+import { getUserPreferences } from "@/lib/currency-db";
+import { todayIn } from "@/lib/time";
 import { ensureDefaultCategories } from "@/lib/categories";
 import { db } from "@/lib/db";
 import { looksByName } from "@/lib/category-style";
@@ -49,7 +49,7 @@ async function NewExpenseContent() {
   const session = await auth();
   if (!session?.user?.id) redirect("/login?callbackUrl=/expenses/new");
   const userId = session.user.id;
-  const currency = await getUserCurrency(userId);
+  const { currency, timeZone } = await getUserPreferences(userId);
 
   await ensureDefaultCategories(userId);
   const [categories, recent] = await Promise.all([
@@ -65,7 +65,7 @@ async function NewExpenseContent() {
     <div className="grid items-start gap-4 md:gap-5 lg:grid-cols-[minmax(0,32rem)_minmax(0,1fr)]">
       <div className={`${card} p-6`}>
         <ExpenseForm
-          today={todayInAppZone()}
+          today={todayIn(timeZone)}
           categories={categories}
           action={createExpense}
           currency={currency}

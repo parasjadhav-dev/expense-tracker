@@ -12,6 +12,7 @@ import { appUrl } from "@/lib/app-url";
 import { db } from "@/lib/db";
 import { DEFAULT_CATEGORIES } from "@/lib/default-categories";
 import { signUpSchema } from "@/lib/validations/auth";
+import { parseTimeZone } from "@/lib/time";
 import { RULES, clientIp, tooManyMessage } from "@/lib/rate-limit";
 import { consume } from "@/lib/rate-limit-db";
 
@@ -72,6 +73,8 @@ export async function signUp(
         name,
         email,
         passwordHash,
+        // Anything that is not a real zone is left empty (the app default).
+        timeZone: parseTimeZone(text(formData, "timeZone")),
         categories: {
           create: DEFAULT_CATEGORIES.map((categoryName) => ({
             name: categoryName,

@@ -72,7 +72,7 @@ The data shown is a demo account, not real spending.
   with each amount at the bar tip, a hover tooltip, and a "View as table" toggle listing every
   category with its exact share. With more than 8 categories the smallest are grouped as "All other".
 - **Monthly spending** trend chart on the dashboard: a line with an area wash for the last six
-  months (the current month and the five before it, in the app time zone). Months with no spending
+  months (the current month and the five before it, in your time zone). Months with no spending
   show as zero. The current month is month-to-date, so its marker is hollow and its tooltip says
   "so far". The latest month and the peak are labelled; the y axis uses clean round ticks; and a
   "View as table" toggle lists every month with its exact total.
@@ -121,7 +121,7 @@ npm run dev                 # http://localhost:3000
 | `SMTP_USER`, `SMTP_PASSWORD` | Forgot-password and welcome emails through any SMTP account. A free Gmail account works: turn on 2-step verification and create an [app password](https://myaccount.google.com/apppasswords). Optional `SMTP_HOST` (default `smtp.gmail.com`) and `SMTP_PORT` (default `465`). Without email settings, local development prints the reset link in the server log; production needs them. |
 | `RESEND_API_KEY` | Alternative to SMTP: send through [Resend](https://resend.com). It only delivers to your own account email until you verify a domain. |
 | `EMAIL_FROM` | Optional sender, for example `Expense Tracker <you@gmail.com>`. Gmail only sends as your own address. |
-| `APP_TIME_ZONE` | Optional. IANA time zone that decides what "today" and "this month" mean. Defaults to `Asia/Kolkata`. |
+| `APP_TIME_ZONE` | Optional. IANA time zone used for accounts that have not got their own. Defaults to `Asia/Kolkata`. |
 
 `.env` is git-ignored. Never commit real credentials.
 
@@ -193,10 +193,7 @@ proxy.ts                 route protection (the Next 16 name for middleware)
   arithmetic, never floating point, and the column is a 32-bit integer (maximum ₹21,474,836.47).
 - **Dates are calendar dates.** An expense date is stored at UTC midnight, so it never shifts
   into another day or month because of a time zone. Month filters use the same boundaries.
-- **One app time zone.** The server cannot know each user's time zone, so "today" and the
-  current month follow `APP_TIME_ZONE` (default `Asia/Kolkata`). This is what the safe-to-spend
-  figure counts days from, and it rolls over at local midnight, not UTC midnight. An invalid
-  value fails with a clear message in the server log.
+- **Time zones.** Each user has their own (detected from the browser at sign-up, changeable on the Account page), and it decides what "today" and "this month" mean, including when recurring expenses are added. Accounts created earlier use `APP_TIME_ZONE` (default `Asia/Kolkata`) until they choose one.
 - **Budget maths is pure.** `lib/budget.ts` has no database, clock or other imports; callers pass
   the data and today's date in, so every rule (thresholds, alerts, safe-to-spend) is easy to test.
 - **Authorisation does not rely on the proxy alone.** `proxy.ts` redirects early, but every

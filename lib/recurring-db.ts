@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { dueExpenses } from "@/lib/recurring";
-import { todayInAppZone } from "@/lib/time";
+import { getUserTimeZone } from "@/lib/currency-db";
+import { todayIn } from "@/lib/time";
 
 export type RecurringItem = {
   id: string;
@@ -42,7 +43,7 @@ export async function listRecurring(userId: string): Promise<RecurringItem[]> {
 // that were somehow bypassed. A failure is logged and never breaks the page.
 export async function generateDueExpenses(userId: string): Promise<number> {
   try {
-    const today = todayInAppZone();
+    const today = todayIn(await getUserTimeZone(userId));
     const items = await db.recurringExpense.findMany({
       where: { userId, active: true },
     });

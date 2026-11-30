@@ -1,16 +1,16 @@
-import { todayInAppZone } from "@/lib/time";
+import { todayIn } from "@/lib/time";
 
 // Month filters use "YYYY-MM". Expense dates are stored as UTC-midnight calendar
 // dates, so month boundaries are UTC too. Which month is "current" follows the
-// app time zone.
+// user's time zone.
 
 const MONTH_PATTERN = /^(\d{4})-(0[1-9]|1[0-2])$/;
 const EARLIEST_YEAR = 2000;
 
-// The current month in the app time zone (see lib/time.ts), so it rolls over at
-// local midnight, not at UTC midnight.
-export function currentMonth(now: Date = new Date()): string {
-  return todayInAppZone(now).slice(0, 7);
+// The current month in a time zone (see lib/time.ts), so it rolls over at local
+// midnight, not at UTC midnight.
+export function currentMonth(timeZone: string, now: Date = new Date()): string {
+  return todayIn(timeZone, now).slice(0, 7);
 }
 
 // undefined (no ?month=)  -> current month
@@ -19,13 +19,14 @@ export function currentMonth(now: Date = new Date()): string {
 // anything else           -> current month
 export function resolveMonth(
   param: string | undefined,
+  timeZone: string,
   now: Date = new Date(),
 ): string | null {
-  if (param === undefined) return currentMonth(now);
+  if (param === undefined) return currentMonth(timeZone, now);
   if (param === "") return null;
 
   const match = MONTH_PATTERN.exec(param);
-  if (!match || Number(match[1]) < EARLIEST_YEAR) return currentMonth(now);
+  if (!match || Number(match[1]) < EARLIEST_YEAR) return currentMonth(timeZone, now);
   return param;
 }
 

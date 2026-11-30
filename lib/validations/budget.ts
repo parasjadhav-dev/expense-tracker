@@ -14,41 +14,43 @@ function monthIndex(month: string): number {
 
 // Returns an error message, or null when the month can hold a budget.
 // The furthest month a budget can be planned for.
-export function maxBudgetMonth(now: Date = new Date()): string {
-  return shiftMonth(currentMonth(now), MAX_MONTHS_AHEAD);
+export function maxBudgetMonth(timeZone: string, now: Date = new Date()): string {
+  return shiftMonth(currentMonth(timeZone, now), MAX_MONTHS_AHEAD);
 }
 
 export function checkBudgetMonth(
   month: string,
+  timeZone: string,
   now: Date = new Date(),
 ): string | null {
   const match = MONTH_PATTERN.exec(month);
   if (!match) return "Choose a valid month.";
   if (Number(match[1]) < EARLIEST_YEAR) return "Month is too far in the past.";
-  if (monthIndex(month) > monthIndex(currentMonth(now)) + MAX_MONTHS_AHEAD) {
+  if (monthIndex(month) > monthIndex(currentMonth(timeZone, now)) + MAX_MONTHS_AHEAD) {
     return "Month is too far ahead.";
   }
   return null;
 }
 
-export const overallBudgetSchema = z.object({
-  month: z.string().transform((value, ctx) => {
-    const trimmed = value.trim();
-    const message = checkBudgetMonth(trimmed);
-    if (message) {
-      ctx.issues.push({ code: "custom", message, input: value });
+export const overallBudgetSchema = (timeZone: string) =>
+  z.object({
+    month: z.string().transform((value, ctx) => {
+      const trimmed = value.trim();
+      const message = checkBudgetMonth(trimmed, timeZone);
+      if (message) {
+        ctx.issues.push({ code: "custom", message, input: value });
+        return z.NEVER;
+      }
+      return trimmed;
+    }),
+    amount: z.string().transform((value, ctx) => {
+      const result = parseRupeesToPaise(value);
+      if (result.ok) return result.paise;
+      ctx.issues.push({
+        code: "custom",
+        message: AMOUNT_MESSAGES[result.reason],
+        input: value,
+      });
       return z.NEVER;
-    }
-    return trimmed;
-  }),
-  amount: z.string().transform((value, ctx) => {
-    const result = parseRupeesToPaise(value);
-    if (result.ok) return result.paise;
-    ctx.issues.push({
-      code: "custom",
-      message: AMOUNT_MESSAGES[result.reason],
-      input: value,
-    });
-    return z.NEVER;
-  }),
-});
+    }),
+  });

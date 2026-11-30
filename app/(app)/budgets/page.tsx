@@ -14,10 +14,10 @@ import { MonthPicker } from "@/components/app/month-picker";
 import { daysLeftInMonth, safeToSpend } from "@/lib/budget";
 import { loadMonthBudgets } from "@/lib/budget-summary";
 import { ensureDefaultCategories } from "@/lib/categories";
-import { getUserCurrency } from "@/lib/currency-db";
+import { getUserPreferences } from "@/lib/currency-db";
 import { currentMonth, formatMonth, resolveMonth } from "@/lib/expense-filters";
 import { formatPaise, paiseToRupeesInput } from "@/lib/money";
-import { todayInAppZone } from "@/lib/time";
+import { todayIn } from "@/lib/time";
 import { card } from "@/lib/ui";
 
 export const metadata = {
@@ -67,15 +67,16 @@ async function BudgetsContent({ searchParams }: { searchParams: SearchParams }) 
   const session = await auth();
   if (!session?.user?.id) redirect("/login?callbackUrl=/budgets");
   const userId = session.user.id;
-  const currency = await getUserCurrency(userId);
+  const { currency, timeZone } = await getUserPreferences(userId);
   // Adds any recurring expenses that have come due since the last visit.
   await generateDueExpenses(userId);
 
   const params = await searchParams;
   // No month, an empty one, or an invalid one all mean the current month.
-  const requested = resolveMonth(first(params.month)) ?? currentMonth();
+  const requested = resolveMonth(first(params.month), timeZone) ?? currentMonth(timeZone);
   // A month too far ahead could never be saved to, so it is not offered.
-  const month = checkBudgetMonth(requested) === null ? requested : currentMonth();
+  const month =
+    checkBudgetMonth(requested, timeZone) === null ? requested : currentMonth(timeZone);
   await ensureDefaultCategories(userId);
   const {
     overallBudget: budget,
@@ -88,7 +89,7 @@ async function BudgetsContent({ searchParams }: { searchParams: SearchParams }) 
   const safe = safeToSpend({
     budget: summary.overall.budget,
     spent: summary.overall.spent,
-    daysLeft: daysLeftInMonth(month, todayInAppZone()),
+    daysLeft: daysLeftInMonth(month, todayIn(timeZone)),
   });
   const categoryTotal = Object.values(categoryBudgets).reduce(
     (sum, amount) => sum + amount,
@@ -105,8 +106,8 @@ async function BudgetsContent({ searchParams }: { searchParams: SearchParams }) 
           <MonthPicker
             basePath="/budgets"
             month={month}
-            currentMonth={currentMonth()}
-            maxMonth={maxBudgetMonth()}
+            currentMonth={currentMonth(timeZone)}
+            maxMonth={maxBudgetMonth(timeZone)}
           />
         }
       />

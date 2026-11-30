@@ -10,7 +10,7 @@ import { DeleteExpenseButton } from "@/components/app/delete-expense-button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getUserCurrency } from "@/lib/currency-db";
+import { getUserPreferences } from "@/lib/currency-db";
 import { db } from "@/lib/db";
 import { looksByName } from "@/lib/category-style";
 import { currentMonth, formatMonth, resolveMonth, shiftMonth } from "@/lib/expense-filters";
@@ -113,12 +113,12 @@ async function ExpensesContent({ searchParams }: { searchParams: SearchParams })
   const session = await auth();
   if (!session?.user?.id) redirect("/login?callbackUrl=/expenses");
   const userId = session.user.id;
-  const currency = await getUserCurrency(userId);
+  const { currency, timeZone } = await getUserPreferences(userId);
   // Adds any recurring expenses that have come due since the last visit.
   await generateDueExpenses(userId);
 
   const params = await searchParams;
-  const month = resolveMonth(first(params.month));
+  const month = resolveMonth(first(params.month), timeZone);
 
   const categories = await db.category.findMany({
     where: { userId },
@@ -149,7 +149,7 @@ async function ExpensesContent({ searchParams }: { searchParams: SearchParams })
     expensesHref({ month, categoryId, q, sort, page: target });
 
   // Arrows step one month at a time and keep the search, category and sort.
-  const nowMonth = currentMonth();
+  const nowMonth = currentMonth(timeZone);
   const previousMonth = month ? shiftMonth(month, -1) : null;
   const nextMonth = month ? shiftMonth(month, 1) : null;
   const monthHref = (target: string) =>
