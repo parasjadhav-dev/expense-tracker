@@ -1,6 +1,7 @@
 "use server";
 
 import { headers } from "next/headers";
+import { appUrl } from "@/lib/app-url";
 import { db } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
 import { SAVE_FAILED_MESSAGE, logActionError } from "@/lib/action-errors";
@@ -82,11 +83,10 @@ export async function requestPasswordReset(
           }),
         ]);
 
-        const appUrl = process.env.AUTH_URL || "http://localhost:3000";
         try {
           await sendEmail({
             to: email,
-            ...resetEmail({ resetUrl: buildResetUrl(appUrl, token), name: user.name }),
+            ...resetEmail({ resetUrl: buildResetUrl(appUrl(), token), name: user.name }),
           });
         } catch (error) {
           // Not shown to the visitor: it would reveal that the account exists.

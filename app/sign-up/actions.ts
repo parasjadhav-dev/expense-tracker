@@ -8,6 +8,7 @@ import { SAVE_FAILED_MESSAGE, logActionError } from "@/lib/action-errors";
 import { sendEmail } from "@/lib/email";
 import { welcomeEmail } from "@/lib/welcome-email";
 import { Prisma } from "@/src/generated/prisma/client";
+import { appUrl } from "@/lib/app-url";
 import { db } from "@/lib/db";
 import { DEFAULT_CATEGORIES } from "@/lib/default-categories";
 import { signUpSchema } from "@/lib/validations/auth";
@@ -106,7 +107,7 @@ export async function signUp(
       if (!(await consume(RULES.welcomeMail, "all")).allowed) return;
       await sendEmail({
         to: email,
-        ...welcomeEmail({ name, appUrl: process.env.AUTH_URL || "http://localhost:3000" }),
+        ...welcomeEmail({ name, appUrl: appUrl() }),
       });
     } catch (error) {
       logActionError("signUp:welcomeEmail", error);
