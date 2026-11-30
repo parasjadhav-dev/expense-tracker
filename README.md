@@ -82,7 +82,7 @@ The data shown is a demo account, not real spending.
 
 - Deployment to Vercel and a live link.
 - Google login.
-- Tests for screens and database writes. `npm test` runs unit tests for the pure logic: money handling, the budget helpers, "today" and "this month" in different time zones, the categorisation rules, CSV parsing, the password rules, the reset-link helpers, the email wording, currency formatting, the import filter, expense search, sorting and paging, category names and the PWA manifest and icons. Screens and database writes were checked with browser-driven scripts that are not part of the repo.
+- Tests for screens and database writes. `npm test` runs unit tests for the pure logic: money handling, the budget helpers, "today" and "this month" in different time zones, the categorisation rules, CSV parsing, the password rules, the rate-limit rules, the reset-link helpers, the email wording, currency formatting, the import filter, expense search, sorting and paging, category names and the PWA manifest and icons. Screens and database writes were checked with browser-driven scripts that are not part of the repo.
 
 ## Tech stack
 
@@ -210,7 +210,8 @@ proxy.ts                 route protection (the Next 16 name for middleware)
 
 ## Known limitations
 
-- Forgot-password emails are limited to 3 per account per hour, but login and sign-up have no rate limiting yet, and there is no email verification. After a password change or reset, other devices stay logged in until their session expires.
+- Rate limits: 5 wrong passwords for one email from one address in 15 minutes (also 30 login attempts per address and 20 per email), 5 sign-ups and 5 forgot-password requests per address per hour, 5 password-change attempts per account in 15 minutes, 3 reset emails per account per hour, and a daily ceiling on all outgoing mail. Counters live in the `RateLimit` table with emails and IP addresses hashed. The visitor's address is taken from the proxy headers that Vercel sets; behind another proxy, check that it sets them. If the counter cannot be read (for example the migration has not been applied), requests are allowed and the error is logged.
+- There is no email verification. After a password change or reset, other devices stay logged in until their session expires.
 - Sign-up reveals whether an email is already registered.
 - Search matches text inside notes and category names (not whole-word or fuzzy), plus exact amounts. Category colours are not customisable.
 - `npm audit --omit=dev` reports no vulnerabilities in what runs in production. The 7 moderate findings that remain are in development tooling (`typescript-eslint` and its `minimatch`), and none have been force-fixed.

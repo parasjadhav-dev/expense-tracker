@@ -1,8 +1,10 @@
-import NextAuth from "next-auth";
+import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import { db } from "@/lib/db";
 import { loginSchema } from "@/lib/validations/auth";
+import { RULES, clientIp } from "@/lib/rate-limit";
+import { clearLimit, consume, refund } from "@/lib/rate-limit-db";
 
 // Used when no user matches the email, so a failed lookup takes about as long
 // as a failed password check and does not reveal which emails are registered.
@@ -14,6 +16,14 @@ function getDummyHash(): string {
   return dummyHash;
 }
 
+// Carried back to the login form as error.code, with the minutes to wait.
+class TooManyAttempts extends CredentialsSignin {
+  constructor(minutes: number) {
+    super();
+    this.code = `rate_limited_${minutes}`;
+  }
+}
+
 export const { handlers, auth, signIn, signOut } = NextAuth({
   session: { strategy: "jwt" },
   pages: { signIn: "/login" },
@@ -23,17 +33,37 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
       },
-      async authorize(credentials) {
+      async authorize(credentials, request) {
         const parsed = loginSchema.safeParse(credentials);
         if (!parsed.success) return null;
 
         const { email, password } = parsed.data;
+        // Limited here, not in the login form's action, because Auth.js also
+        // accepts a direct POST to /api/auth/callback/credentials. Counted
+        // before the password is checked, and stopping at the first limit hit,
+        // so one blocked machine cannot go on to lock the account for everyone.
+        const ip = clientIp(request.headers);
+        for (const [rule, ...parts] of [
+          [RULES.loginIp, ip],
+          [RULES.loginPair, email, ip],
+          [RULES.loginEmail, email],
+        ] as const) {
+          const limit = await consume(rule, ...parts);
+          if (!limit.allowed) throw new TooManyAttempts(limit.minutes);
+        }
+
         const user = await db.user.findUnique({ where: { email } });
         const valid = await bcrypt.compare(
           password,
           user?.passwordHash ?? getDummyHash(),
         );
         if (!user || !valid) return null;
+
+        await Promise.all([
+          clearLimit(RULES.loginPair, email, ip),
+          clearLimit(RULES.loginEmail, email),
+          refund(RULES.loginIp, ip),
+        ]);
 
         return { id: user.id, email: user.email, name: user.name };
       },

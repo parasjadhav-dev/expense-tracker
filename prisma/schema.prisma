@@ -122,3 +122,13 @@ model Budget {
   // migrations with `prisma migrate deploy`; `db push` would not create it.
   @@unique([userId, categoryId, month])
 }
+
+// One counter for rate limiting, such as "wrong passwords for this email from
+// this address". The key holds a hash, never the email or IP itself.
+model RateLimit {
+  key     String   @id
+  count   Int
+  resetAt DateTime @db.Timestamptz(3)
+
+  @@index([resetAt])
+}

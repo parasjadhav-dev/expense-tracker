@@ -4,6 +4,7 @@ import { AuthError } from "next-auth";
 import { signIn, signOut } from "@/lib/auth";
 import { loginSchema } from "@/lib/validations/auth";
 import { safeCallbackUrl } from "@/lib/redirect";
+import { tooManyMessage } from "@/lib/rate-limit";
 
 export type LoginState = {
   status: "idle" | "error";
@@ -42,6 +43,11 @@ export async function login(
     });
   } catch (error) {
     if (error instanceof AuthError) {
+      const code = "code" in error ? String(error.code) : "";
+      const limited = /^rate_limited_(\d+)$/.exec(code);
+      if (limited) {
+        return { status: "error", message: tooManyMessage(Number(limited[1])), values };
+      }
       return { status: "error", message: "Invalid email or password.", values };
     }
     throw error;

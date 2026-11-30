@@ -2,6 +2,7 @@
 
 import bcrypt from "bcryptjs";
 import { after } from "next/server";
+import { headers } from "next/headers";
 import { z } from "zod";
 import { logActionError } from "@/lib/action-errors";
 import { sendEmail } from "@/lib/email";
@@ -10,6 +11,8 @@ import { Prisma } from "@/src/generated/prisma/client";
 import { db } from "@/lib/db";
 import { DEFAULT_CATEGORIES } from "@/lib/default-categories";
 import { signUpSchema } from "@/lib/validations/auth";
+import { RULES, clientIp, tooManyMessage } from "@/lib/rate-limit";
+import { consume } from "@/lib/rate-limit-db";
 
 export type SignUpState = {
   status: "idle" | "success" | "error";
@@ -53,6 +56,12 @@ export async function signUp(
   }
 
   const { name, email, password } = parsed.data;
+
+  const limit = await consume(RULES.signUpIp, clientIp(await headers()));
+  if (!limit.allowed) {
+    return { status: "error", message: tooManyMessage(limit.minutes), values };
+  }
+
   const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
 
   try {
@@ -90,6 +99,9 @@ export async function signUp(
   // If it fails, the account still exists: the failure is only logged.
   after(async () => {
     try {
+      // The account is created either way; only the greeting is skipped once
+      // the day's ceiling on welcome mails is reached.
+      if (!(await consume(RULES.welcomeMail, "all")).allowed) return;
       await sendEmail({
         to: email,
         ...welcomeEmail({ name, appUrl: process.env.AUTH_URL || "http://localhost:3000" }),

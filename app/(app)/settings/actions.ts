@@ -6,6 +6,8 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { SAVE_FAILED_MESSAGE, logActionError } from "@/lib/action-errors";
 import { changePasswordSchema } from "@/lib/validations/auth";
+import { RULES, tooManyMessage } from "@/lib/rate-limit";
+import { clearLimit, consume } from "@/lib/rate-limit-db";
 
 export type ChangePasswordState = {
   status: "idle" | "success" | "error";
@@ -54,6 +56,11 @@ export async function changePassword(
 
   const { currentPassword, newPassword } = parsed.data;
 
+  const limit = await consume(RULES.changePassword, userId);
+  if (!limit.allowed) {
+    return { status: "error", message: tooManyMessage(limit.minutes) };
+  }
+
   try {
     const user = await db.user.findUnique({
       where: { id: userId },
@@ -87,6 +94,8 @@ export async function changePassword(
     logActionError("changePassword", error);
     return { status: "error", message: SAVE_FAILED_MESSAGE };
   }
+
+  await clearLimit(RULES.changePassword, userId);
 
   return {
     status: "success",

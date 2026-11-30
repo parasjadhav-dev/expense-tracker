@@ -1,5 +1,6 @@
 "use server";
 
+import { headers } from "next/headers";
 import { db } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
 import { SAVE_FAILED_MESSAGE, logActionError } from "@/lib/action-errors";
@@ -13,6 +14,8 @@ import {
 } from "@/lib/password-reset";
 import { resetEmail } from "@/lib/reset-email";
 import { forgotPasswordSchema } from "@/lib/validations/auth";
+import { RULES, clientIp, tooManyMessage } from "@/lib/rate-limit";
+import { consume } from "@/lib/rate-limit-db";
 
 export type ForgotPasswordState = {
   status: "idle" | "success" | "error";
@@ -38,6 +41,13 @@ export async function requestPasswordReset(
   }
   const { email } = parsed.data;
 
+  // Per visitor, whatever address they typed, so this says nothing about
+  // whether that address has an account.
+  const limit = await consume(RULES.forgotIp, clientIp(await headers()));
+  if (!limit.allowed) {
+    return { status: "error", message: tooManyMessage(limit.minutes), values };
+  }
+
   try {
     const user = await db.user.findUnique({
       where: { email },
@@ -53,7 +63,9 @@ export async function requestPasswordReset(
         },
       });
 
-      if (canSendReset(recent)) {
+      // Over the daily mail ceiling the answer stays the same and nothing is
+      // sent (an older link, if any, keeps working).
+      if (canSendReset(recent) && (await consume(RULES.resetMail, "all")).allowed) {
         const token = generateResetToken();
         // Only the newest link works: older unused ones are retired first.
         await db.$transaction([
